@@ -2,7 +2,7 @@
   "name": "kube-graph",
   "displayName": "kube-graph",
   "description": "Kubernetes Manifest Visualizer",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "publisher": "ioggstream",
   "license": "MIT",
   "repository": {

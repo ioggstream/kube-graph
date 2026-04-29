@@ -3,6 +3,7 @@ import elk from 'cytoscape-elk';
 cytoscape.use(elk);
 
 declare function acquireVsCodeApi(): { postMessage(msg: unknown): void };
+declare const ICON_URIS: Record<string, string>;
 
 // Layer order: route/ingress → service → workload → persistency
 const KIND_RANK: Record<string, number> = {
@@ -15,14 +16,6 @@ const vscode = acquireVsCodeApi();
 
 interface GraphNode { id: string; kind: string; name: string; namespace: string; sourceFile: string; }
 interface GraphEdge { source: string; target: string; resolved: boolean; reason?: string; }
-
-const KIND_COLORS: Record<string, string> = {
-  ingress: '#3498db', route: '#3498db',
-  service: '#2ecc71',
-  deployment: '#9b59b6', statefulset: '#9b59b6', daemonset: '#9b59b6',
-  configmap: '#f39c12', secret: '#e67e22', persistentvolumeclaim: '#1abc9c',
-};
-
 
 const cy = cytoscape({
   container: document.getElementById('cy'),
@@ -45,21 +38,27 @@ const cy = cytoscape({
     {
       selector: 'node:childless',
       style: {
-        'background-color': '#777',
+        'background-color': 'transparent',
+        'background-fit': 'contain',
+        'background-clip': 'node',
+        'background-image': 'none',
+        'border-width': 0,
         'label': 'data(label)',
-        'color': '#fff',
+        'color': '#ccc',
         'font-size': '11px',
-        'text-valign': 'center',
+        'text-valign': 'bottom',
         'text-halign': 'center',
-        'text-wrap': 'wrap',
-        'width': '110px',
-        'height': '44px',
-        'shape': 'round-rectangle',
+        'text-margin-y': 6,
+        'text-wrap': 'ellipsis',
+        'text-max-width': '72px',
+        'width': '60px',
+        'height': '60px',
+        'shape': 'rectangle',
       },
     },
-    ...Object.entries(KIND_COLORS).map(([cls, color]) => ({
+    ...Object.entries(ICON_URIS ?? {}).map(([cls, uri]) => ({
       selector: `.${cls}`,
-      style: { 'background-color': color } as cytoscape.Css.Node,
+      style: { 'background-image': uri } as cytoscape.Css.Node,
     })),
     {
       selector: '.broken',
@@ -67,7 +66,7 @@ const cy = cytoscape({
     },
     {
       selector: '.ghost',
-      style: { 'background-color': '#444', 'border-color': '#e74c3c', 'border-width': 2, 'opacity': 0.6 } as cytoscape.Css.Node,
+      style: { 'opacity': 0.5, 'border-color': '#e74c3c', 'border-width': 2 } as cytoscape.Css.Node,
     },
     {
       selector: 'edge',
@@ -263,11 +262,11 @@ function render() {
 
   const nodeEls: cytoscape.ElementDefinition[] = [
     ...visibleNodes.map(n => ({
-      data: { ...n, label: `${n.kind}\n${n.name}`, parent: `ns/${n.namespace}` },
+      data: { ...n, label: n.name, parent: `ns/${n.namespace}` },
       classes: [n.kind.toLowerCase(), brokenSources.has(n.id) ? 'broken' : ''].filter(Boolean).join(' '),
     })),
     ...[...ghostMap.entries()].map(([id, g]) => ({
-      data: { id, label: `${g.kind}\n${g.name}`, sourceFile: '', ...(namespaces.has(g.ns) ? { parent: `ns/${g.ns}` } : {}) },
+      data: { id, label: g.name, sourceFile: '', ...(namespaces.has(g.ns) ? { parent: `ns/${g.ns}` } : {}) },
       classes: `${g.kind.toLowerCase()} ghost`,
     })),
   ];

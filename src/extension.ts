@@ -45,7 +45,10 @@ async function showGraph(context: vscode.ExtensionContext) {
     vscode.ViewColumn.Beside,
     {
       enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'dist')],
+      localResourceRoots: [
+        vscode.Uri.joinPath(context.extensionUri, 'dist'),
+        vscode.Uri.joinPath(context.extensionUri, 'resources', 'icons'),
+      ],
     }
   );
 
@@ -60,7 +63,8 @@ async function showGraph(context: vscode.ExtensionContext) {
 
   panel.webview.html = buildHtml(
     panel.webview,
-    panel.webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview.js'))
+    panel.webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview.js')),
+    context.extensionUri
   );
 
   await updatePanel();
@@ -87,13 +91,25 @@ async function updatePanel() {
   }
 }
 
-function buildHtml(webview: vscode.Webview, scriptUri: vscode.Uri): string {
+function buildHtml(webview: vscode.Webview, scriptUri: vscode.Uri, extensionUri: vscode.Uri): string {
   const nonce = randomBytes(16).toString('hex');
+  const iconUri = (name: string) =>
+    webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'resources', 'icons', `${name}.svg`)).toString();
+  const iconUris = {
+    ingress: iconUri('ing'), route: iconUri('ing'),
+    service: iconUri('svc'),
+    deployment: iconUri('deploy'),
+    statefulset: iconUri('sts'),
+    daemonset: iconUri('ds'),
+    configmap: iconUri('cm'),
+    secret: iconUri('secret'),
+    persistentvolumeclaim: iconUri('pvc'),
+  };
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource} 'nonce-${nonce}'; style-src 'unsafe-inline';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource} 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src ${webview.cspSource};">
   <style>
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1e1e1e; color: #ccc; font-family: sans-serif; }
     #toolbar { position: absolute; top: 0; left: 0; right: 0; padding: 5px 8px; background: #252526; display: flex; align-items: center; gap: 6px; z-index: 10; border-bottom: 1px solid #3c3c3c; font-size: 12px; }
@@ -133,6 +149,7 @@ function buildHtml(webview: vscode.Webview, scriptUri: vscode.Uri): string {
   <div id="cy"></div>
   <div id="empty">No Kubernetes manifests found.</div>
   <div id="error"></div>
+  <script nonce="${nonce}">window.ICON_URIS=${JSON.stringify(iconUris)};</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
