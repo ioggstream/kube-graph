@@ -121,6 +121,7 @@ function buildHtml(webview: vscode.Webview, scriptUri: vscode.Uri): string {
     <span id="current-folder"></span>
     <span style="flex:1"></span>
     <input id="filter-text" type="text" placeholder="Filter by name or kind…">
+    <button id="orientation-toggle">LR</button>
     <div id="ns-wrapper">
       <button id="ns-toggle">Namespaces ▾</button>
       <div id="ns-panel">

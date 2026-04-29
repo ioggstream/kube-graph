@@ -1,6 +1,16 @@
 import cytoscape from 'cytoscape';
+import elk from 'cytoscape-elk';
+cytoscape.use(elk);
 
 declare function acquireVsCodeApi(): { postMessage(msg: unknown): void };
+
+// Layer order: route/ingress → service → workload → persistency
+const KIND_RANK: Record<string, number> = {
+  Route: 0, Ingress: 0,
+  Service: 1,
+  Deployment: 2, StatefulSet: 2, DaemonSet: 2,
+  ConfigMap: 3, Secret: 3, PersistentVolumeClaim: 3,
+};
 const vscode = acquireVsCodeApi();
 
 interface GraphNode { id: string; kind: string; name: string; namespace: string; sourceFile: string; }
@@ -13,13 +23,6 @@ const KIND_COLORS: Record<string, string> = {
   configmap: '#f39c12', secret: '#e67e22', persistentvolumeclaim: '#1abc9c',
 };
 
-// Column order for left-to-right layout: route/ingress → service → workload → persistency
-const KIND_RANK: Record<string, number> = {
-  Route: 0, Ingress: 0,
-  Service: 1,
-  Deployment: 2, StatefulSet: 2, DaemonSet: 2,
-  ConfigMap: 3, Secret: 3, PersistentVolumeClaim: 3,
-};
 
 const cy = cytoscape({
   container: document.getElementById('cy'),
@@ -100,6 +103,14 @@ let allEdges: GraphEdge[] = [];
 let activeNamespaces = new Set<string>();
 let allNamespaces: string[] = [];
 let nsSearchValue = '';
+let layoutDir: 'LR' | 'TD' = 'LR';
+
+const orientationBtn = document.getElementById('orientation-toggle') as HTMLButtonElement;
+orientationBtn.addEventListener('click', () => {
+  layoutDir = layoutDir === 'LR' ? 'TD' : 'LR';
+  orientationBtn.textContent = layoutDir;
+  runLayout();
+});
 
 // Namespace dropdown — wire up once at module load
 const nsToggle = document.getElementById('ns-toggle') as HTMLButtonElement;
@@ -196,44 +207,30 @@ function updateNsToggleText() {
     : `${active.length}/${allNamespaces.length} ns ▾`;
 }
 
-// Deterministic column layout: each kind rank is a column, namespaces stacked vertically.
-// Guarantees no overlap between namespace boxes and enforces route→service→workload→secret direction.
+// Seed childless node positions from KIND_RANK so ELK's INTERACTIVE layering
+// assigns each kind to the correct layer regardless of connectivity.
 function runLayout() {
-  const NODE_W = 110, NODE_H = 44, H_GAP = 60, V_GAP = 28, NS_V_GAP = 70, NS_PAD = 24;
-
-  const byNs = new Map<string, Map<number, cytoscape.NodeSingular[]>>();
   cy.nodes('node:childless').forEach((n: cytoscape.NodeSingular) => {
-    const parent = n.data('parent') as string | undefined;
-    if (!parent) return;
     const rank = KIND_RANK[n.data('kind') as string] ?? 5;
-    if (!byNs.has(parent)) byNs.set(parent, new Map());
-    const rankMap = byNs.get(parent)!;
-    if (!rankMap.has(rank)) rankMap.set(rank, []);
-    rankMap.get(rank)!.push(n);
+    n.position(layoutDir === 'LR'
+      ? { x: (rank + 1) * 200, y: 100 }
+      : { x: 100, y: (rank + 1) * 200 }
+    );
   });
 
-  let nsTop = NS_PAD;
-  for (const rankMap of byNs.values()) {
-    const ranks = [...rankMap.keys()].sort((a, b) => a - b);
-    let colHeight = 0;
-    ranks.forEach((rank, col) => {
-      const cx = NS_PAD + col * (NODE_W + H_GAP) + NODE_W / 2;
-      rankMap.get(rank)!.forEach((n, row) => {
-        n.position({ x: cx, y: nsTop + row * (NODE_H + V_GAP) + NODE_H / 2 });
-        colHeight = Math.max(colHeight, (row + 1) * (NODE_H + V_GAP) - V_GAP);
-      });
-    });
-    nsTop += colHeight + NS_V_GAP;
-  }
-
-  // Ghost nodes without a parent namespace sit at the bottom
-  let gx = NS_PAD + NODE_W / 2;
-  cy.nodes('node:childless').filter((n: cytoscape.NodeSingular) => !n.data('parent')).forEach((n: cytoscape.NodeSingular) => {
-    n.position({ x: gx, y: nsTop + NODE_H / 2 });
-    gx += NODE_W + H_GAP;
-  });
-
-  cy.fit(undefined, 30);
+  cy.layout({
+    name: 'elk',
+    elk: {
+      algorithm: 'layered',
+      'elk.direction': layoutDir === 'LR' ? 'RIGHT' : 'DOWN',
+      'elk.layered.layering.strategy': 'INTERACTIVE',
+      'elk.layered.spacing.nodeNodeBetweenLayers': 80,
+      'elk.spacing.nodeNode': 40,
+    },
+    fit: true,
+    padding: 30,
+    animate: false,
+  } as cytoscape.LayoutOptions).run();
 }
 
 function render() {
