@@ -14,7 +14,7 @@ const SUPPORTED_KINDS = new Set([
   'Ingress', 'Route',
   'Service',
   'Deployment', 'StatefulSet', 'DaemonSet',
-  'ConfigMap', 'Secret',
+  'ConfigMap', 'Secret', 'PersistentVolumeClaim',
 ]);
 
 export async function loadManifests(folders: string[]): Promise<KubeResource[]> {

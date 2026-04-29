@@ -3,7 +3,7 @@
 A VS Code extension that parses Kubernetes YAML manifests and renders an
 interactive relationship graph in a Webview panel.
 
----
+______________________________________________________________________
 
 ## Goal
 
@@ -13,21 +13,21 @@ connections between them (selector matches, ingress backends, volume mounts,
 etc.). The graph highlights broken connections so engineers can detect
 misconfigured manifests before applying them to a cluster.
 
----
+______________________________________________________________________
 
 ## Tech Stack
 
-| Layer | Choice |
-| --- | --- |
-| Language | TypeScript |
-| Package manager | `pnpm` |
-| Build | `esbuild` (commands inlined in `package.json`) |
-| Container build | Docker (single-stage: test → package) |
-| YAML parsing | `js-yaml` |
-| Graph rendering | [Cytoscape.js](https://js.cytoscape.org/) + `cytoscape-dagre` layout |
-| Tests | `vitest` |
+| Layer           | Choice                                                              |
+| --------------- | ------------------------------------------------------------------- |
+| Language        | TypeScript                                                          |
+| Package manager | `pnpm`                                                              |
+| Build           | `esbuild` (commands inlined in `package.json`)                      |
+| Container build | Docker (single-stage: test → package)                               |
+| YAML parsing    | `js-yaml`                                                           |
+| Graph rendering | [Cytoscape.js](https://js.cytoscape.org/) (`cose` layout, built-in) |
+| Tests           | `vitest`                                                            |
 
----
+______________________________________________________________________
 
 ## Project Layout
 
@@ -42,41 +42,61 @@ kube-graph/
 │   ├── parser.ts      # loadManifests() → KubeResource[]
 │   ├── graph.ts       # buildGraph() → { nodes, edges }
 │   └── webview/
-│       ├── index.html
-│       └── main.ts    # cytoscape setup + message handling
+│       └── main.ts    # cytoscape setup, toolbar, filtering
 └── test/
     ├── parser.test.ts
     ├── graph.test.ts
     └── fixtures/      # sample YAML manifests
 ```
 
----
+______________________________________________________________________
 
-## Extension Entry Point
+## Usage
 
-One command: `kube-graph.showGraph` (**Show Kubernetes Graph**).
+### Visualize the full workspace
 
-- Opens (or focuses) the Webview panel and sends the current graph.
-- Activates only on `onCommand:kube-graph.showGraph`.
-- On activation, registers a `FileSystemWatcher` for `**/*.{yaml,yml}`.
-  Any change triggers a debounced re-parse (300 ms) and pushes an updated
-  graph to the open panel.
+Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run:
 
----
+> **Show Kubernetes Graph**
+
+The panel opens beside the editor and refreshes automatically when any YAML
+file in the workspace is saved or deleted.
+
+### Visualize a specific folder
+
+Right-click any folder in the Explorer panel and choose
+**Kubernetes Graph: Visualize This Folder**. Only manifests inside that
+folder are loaded. The active folder is shown in the graph toolbar.
+
+### Filter the graph
+
+The toolbar provides two filters:
+
+- **Text box** — show only nodes whose name or kind contains the typed text.
+- **Namespace checkboxes** — toggle namespaces on or off.
+
+Nodes are grouped into namespace boxes. Missing resources appear as faded
+ghost nodes.
+
+### Clicking a node
+
+Clicking a node opens its source YAML file in the editor.
+
+______________________________________________________________________
 
 ## Supported Resource Kinds
 
 Unknown kinds are ignored silently.
 
-| Kind | Fields read |
-| --- | --- |
-| `Ingress` | `spec.rules[].http.paths[].backend.service.name` |
-| `Route` (OpenShift) | `spec.to.name` |
-| `Service` | `metadata.name`, `metadata.namespace`, `spec.selector` |
+| Kind                                       | Fields read                                                                                          |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `Ingress`                                  | `spec.rules[].http.paths[].backend.service.name`                                                     |
+| `Route` (OpenShift)                        | `spec.to.name`                                                                                       |
+| `Service`                                  | `metadata.name`, `metadata.namespace`, `spec.selector`                                               |
 | `Deployment` / `StatefulSet` / `DaemonSet` | `metadata.name`, `metadata.namespace`, `spec.template.metadata.labels`, `spec.template.spec.volumes` |
-| `ConfigMap` / `Secret` | `metadata.name`, `metadata.namespace` |
+| `ConfigMap` / `Secret`                     | `metadata.name`, `metadata.namespace`                                                                |
 
----
+______________________________________________________________________
 
 ## Relationship Rules
 
@@ -92,7 +112,7 @@ workload's `spec.template.metadata.labels`.
 An edge whose target is not found in the parsed resources is marked
 `resolved: false` and rendered red.
 
----
+______________________________________________________________________
 
 ## Data Shapes
 
@@ -124,7 +144,7 @@ interface GraphEdge {
 `buildGraph(resources)` returns `{ nodes: GraphNode[], edges: GraphEdge[] }`.
 Broken-edge detection is the last step inside `buildGraph` — no separate module.
 
----
+______________________________________________________________________
 
 ## Webview Communication
 
@@ -133,30 +153,32 @@ Broken-edge detection is the last step inside `buildGraph` — no separate modul
 { type: 'update'; nodes: GraphNode[]; edges: GraphEdge[] }
 
 // webview → extension
-{ type: 'openFile'; nodeId: string }
+{ type: 'openFile'; sourceFile: string }
+{ type: 'selectFolder' }
 ```
 
-The extension sends `update` immediately after creating the panel and after
-every debounced re-parse. On `openFile` it calls
-`vscode.workspace.openTextDocument(node.sourceFile)`.
+The extension sends `update` (with `scanFolder` set to the active path)
+immediately after creating the panel and after every debounced re-parse.
+On `openFile` it calls `vscode.workspace.openTextDocument(sourceFile)`.
+On `selectFolder` it opens a folder picker and re-sends `update`.
 
----
+______________________________________________________________________
 
 ## Cytoscape Styles
 
-Layout: `dagre`, `rankDir: 'TB'`.
+Layout: `cose` (built-in force-directed, supports compound/namespace nodes).
 
-| Kind | Node colour |
-| --- | --- |
-| Ingress / Route | `#3498db` |
-| Service | `#2ecc71` |
-| Deployment / StatefulSet / DaemonSet | `#9b59b6` |
-| ConfigMap / Secret | `#f39c12` |
+| Kind                                 | Node colour |
+| ------------------------------------ | ----------- |
+| Ingress / Route                      | `#3498db`   |
+| Service                              | `#2ecc71`   |
+| Deployment / StatefulSet / DaemonSet | `#9b59b6`   |
+| ConfigMap / Secret                   | `#f39c12`   |
 
 Unresolved edges: `line-color: #e74c3c`. Source node of a broken edge gets
 `border-color: #e74c3c`, `border-width: 3`.
 
----
+______________________________________________________________________
 
 ## Build & Test
 
@@ -172,20 +194,21 @@ pnpm test          # vitest
 
 ```bash
 # produces kube-graph-*.vsix in ./dist
+rm -rf dist && mkdir dist
 docker build -t kube-graph-build .
-docker run --rm -v "$PWD/dist:/out" kube-graph-build
+docker run -u $(id -u):$(id -g) --rm -v "$PWD/dist:/out" kube-graph-build
 ```
 
 The Dockerfile runs `pnpm test` then `vsce package --out /out` in a single
 `node:20-alpine` stage. Build fails if tests fail.
 
----
+______________________________________________________________________
 
 ## v0 Acceptance Criteria
 
 1. `Show Kubernetes Graph` opens a Webview panel with a rendered graph.
-2. All resource types in `test/fixtures/` appear as nodes with correct edges.
-3. Broken edges are red; healthy edges are grey/black.
-4. Clicking a node opens its source YAML file.
-5. Editing a YAML file refreshes the graph within ~500 ms.
-6. `pnpm test` passes.
+1. All resource types in `test/fixtures/` appear as nodes with correct edges.
+1. Broken edges are red; healthy edges are grey/black.
+1. Clicking a node opens its source YAML file.
+1. Editing a YAML file refreshes the graph within ~500 ms.
+1. `pnpm test` passes.

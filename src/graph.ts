@@ -77,6 +77,10 @@ export function buildGraph(resources: KubeResource[]): { nodes: GraphNode[]; edg
           addEdge(id, r.namespace, 'Secret', vol.secret.secretName,
             `${r.kind} "${r.name}" mounts Secret "${vol.secret.secretName}" not found in "${r.namespace}"`);
         }
+        if (vol?.persistentVolumeClaim?.claimName) {
+          addEdge(id, r.namespace, 'PersistentVolumeClaim', vol.persistentVolumeClaim.claimName,
+            `${r.kind} "${r.name}" mounts PVC "${vol.persistentVolumeClaim.claimName}" not found in "${r.namespace}"`);
+        }
       }
     }
   }

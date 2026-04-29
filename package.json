@@ -2,7 +2,7 @@
   "name": "kube-graph",
   "displayName": "kube-graph",
   "description": "Kubernetes Manifest Visualizer",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "publisher": "kube-graph",
   "license": "MIT",
   "repository": {
@@ -20,13 +20,22 @@
     "commands": [
       {
         "command": "kube-graph.showGraph",
-        "title": "Show Kubernetes Graph"
+        "title": "Kubernetes Graph: Visualize all"
       },
       {
         "command": "kube-graph.selectFolder",
-        "title": "Kubernetes Graph: Select Folder"
+        "title": "Kubernetes Graph: Visualize This Folder"
       }
-    ]
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "kube-graph.selectFolder",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation"
+        }
+      ]
+    }
   },
   "scripts": {
     "compile": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --platform=node --format=cjs && esbuild src/webview/main.ts --bundle --outfile=dist/webview.js --platform=browser --format=iife",

@@ -6,3 +6,5 @@ test/**
 .gitignore
 tsconfig.json
 Dockerfile
+.deleteme
+docs
